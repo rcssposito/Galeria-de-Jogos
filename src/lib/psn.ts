@@ -10,6 +10,7 @@ import type {
   LibraryData,
   OwnershipType,
   Platform,
+  PlayerProfile,
   PsnSyncSummary,
   TrophyCounts,
   TrophyProgress,
@@ -573,6 +574,20 @@ export function mergePsnDataIntoLibrary(
   };
 }
 
+function pickBestAvatar(
+  avatars?: Array<{ size?: string; url?: string }>
+): string | undefined {
+  if (!Array.isArray(avatars) || avatars.length === 0) return undefined;
+  const preferredOrder = ["xl", "l", "m", "s"];
+  for (const size of preferredOrder) {
+    const match = avatars.find(
+      (a) => a.size?.toLowerCase() === size && Boolean(a.url)
+    );
+    if (match?.url) return match.url;
+  }
+  return avatars.find((a) => Boolean(a.url))?.url;
+}
+
 export async function syncFromPsn(
   library: LibraryData
 ): Promise<{ library: LibraryData; summary: PsnSyncSummary }> {
@@ -586,6 +601,35 @@ export async function syncFromPsn(
   const psn = await import("psn-api");
   const accessCode = await psn.exchangeNpssoForAccessCode(npsso);
   const auth = await psn.exchangeAccessCodeForAuthTokens(accessCode);
+
+  let playerProfile: PlayerProfile | undefined = library.playerProfile;
+  try {
+    const trophySummary = await psn.getUserTrophyProfileSummary(auth, "me");
+    const accountId = trophySummary?.accountId;
+    if (accountId) {
+      const accountProfile = await psn
+        .getProfileFromAccountId(auth, accountId)
+        .catch(() => null);
+      playerProfile = {
+        accountId,
+        onlineId:
+          accountProfile?.onlineId ??
+          library.playerProfile?.onlineId ??
+          "Jogador PSN",
+        avatarUrl:
+          pickBestAvatar(accountProfile?.avatars) ??
+          library.playerProfile?.avatarUrl,
+        aboutMe: accountProfile?.aboutMe || undefined,
+        isPlus: accountProfile?.isPlus,
+        trophyLevel: trophySummary.trophyLevel,
+        trophyLevelProgress: trophySummary.progress,
+        trophyTier: trophySummary.tier,
+        earnedTrophies: trophySummary.earnedTrophies,
+      };
+    }
+  } catch {
+    // Keep previous playerProfile if profile endpoints fail
+  }
 
   const purchasedGames: PsnPurchasedItem[] = [];
   let start = 0;
@@ -635,11 +679,19 @@ export async function syncFromPsn(
     trophyOffset = resp.nextOffset;
   }
 
-  return mergePsnDataIntoLibrary(
+  const merged = mergePsnDataIntoLibrary(
     library,
     purchasedGames,
     playedGames,
     new Date().toISOString(),
     trophyTitles
   );
+
+  return {
+    ...merged,
+    library: {
+      ...merged.library,
+      playerProfile,
+    },
+  };
 }

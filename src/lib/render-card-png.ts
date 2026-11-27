@@ -109,7 +109,8 @@ function slugify(text: string): string {
 
 export async function downloadCollectibleCardPng(
   game: GameEntry,
-  serialNumber: number
+  serialNumber: number,
+  playerName?: string
 ): Promise<void> {
   const width = 750;
   const height = 1050;
@@ -297,7 +298,7 @@ export async function downloadCollectibleCardPng(
   ctx.textAlign = "left";
   ctx.fillStyle = "#DDD6FE";
   ctx.font = "700 17px system-ui, sans-serif";
-  ctx.fillText("ESTANTE PLAYSTATION", 58, 962);
+  ctx.fillText(playerName || "ESTANTE PLAYSTATION", 58, 962);
 
   ctx.textAlign = "right";
   const serialStr = `#${String(serialNumber).padStart(4, "0")}`;

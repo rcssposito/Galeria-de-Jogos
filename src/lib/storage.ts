@@ -56,6 +56,7 @@ function parseLibraryPayload(raw: string): LibraryData {
   return {
     version: parsed.version ?? 1,
     lastPsnSyncAt: parsed.lastPsnSyncAt,
+    playerProfile: parsed.playerProfile,
     ignoredPsn: parsed.ignoredPsn,
     games: Array.isArray(parsed.games) ? parsed.games : [],
   };
@@ -119,6 +120,7 @@ export async function saveLibrary(data: LibraryData): Promise<LibraryData> {
   const payload: LibraryData = {
     version: data.version ?? 1,
     lastPsnSyncAt: data.lastPsnSyncAt,
+    playerProfile: data.playerProfile,
     ignoredPsn: data.ignoredPsn,
     games: data.games,
   };

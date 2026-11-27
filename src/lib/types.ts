@@ -66,9 +66,22 @@ export interface IgnoredPsnRules {
   normalizedTitles: string[];
 }
 
+export interface PlayerProfile {
+  accountId: string;
+  onlineId: string;
+  avatarUrl?: string;
+  aboutMe?: string;
+  isPlus?: boolean;
+  trophyLevel?: string;
+  trophyLevelProgress?: number;
+  trophyTier?: number;
+  earnedTrophies?: TrophyCounts;
+}
+
 export interface LibraryData {
   version: number;
   lastPsnSyncAt?: string;
+  playerProfile?: PlayerProfile;
   ignoredPsn?: IgnoredPsnRules;
   games: GameEntry[];
 }

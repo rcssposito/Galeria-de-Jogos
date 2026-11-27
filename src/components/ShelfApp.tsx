@@ -25,6 +25,8 @@ import { GameCard } from "./GameCard";
 import { GameDetailDrawer } from "./GameDetailDrawer";
 import { Header } from "./Header";
 import { PsnSyncModal } from "./PsnSyncModal";
+import { SheetCleanupModal } from "./SheetCleanupModal";
+import type { BulkAction } from "@/app/api/games/bulk/route";
 
 interface ShelfAppProps {
   initialLibrary: LibraryData;
@@ -58,6 +60,7 @@ export function ShelfApp({
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [psnModalOpen, setPsnModalOpen] = useState(false);
+  const [sheetModalOpen, setSheetModalOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [drawState, setDrawState] = useState<{
     open: boolean;
@@ -318,6 +321,52 @@ export function ShelfApp({
     }
   }
 
+  async function handleBulkAction(
+    action: BulkAction,
+    ids: string[]
+  ): Promise<boolean> {
+    if (!ensureAuthorized()) return false;
+
+    try {
+      const res = await fetch("/api/games/bulk", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ids }),
+      });
+
+      if (res.status === 401) {
+        setAuthenticated(false);
+        setAuthModalOpen(true);
+        return false;
+      }
+
+      const data = (await res.json().catch(() => ({}))) as {
+        library?: LibraryData;
+        affected?: number;
+        error?: string;
+      };
+
+      if (!res.ok || !data.library) {
+        notify(data.error ?? "Erro na ação em massa.", "error");
+        return false;
+      }
+
+      setLibrary(data.library);
+      const n = data.affected ?? ids.length;
+      if (action === "hide") {
+        notify(`${n} ${n === 1 ? "jogo ocultado" : "jogos ocultados"} da estante.`);
+      } else if (action === "delete") {
+        notify(`${n} ${n === 1 ? "jogo removido e bloqueado" : "jogos removidos e bloqueados"}.`);
+      } else if (action === "mark_completed") {
+        notify(`${n} ${n === 1 ? "jogo marcado" : "jogos marcados"} como Zerado!`);
+      }
+      return true;
+    } catch {
+      notify("Erro de conexão ao executar ação em massa.", "error");
+      return false;
+    }
+  }
+
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
     setAuthenticated(false);
@@ -336,6 +385,9 @@ export function ShelfApp({
         onOpenPsnSync={() => {
           if (ensureAuthorized()) setPsnModalOpen(true);
         }}
+        onOpenSheetCleanup={() => {
+          if (ensureAuthorized()) setSheetModalOpen(true);
+        }}
         onOpenAuth={() => setAuthModalOpen(true)}
         onLogout={handleLogout}
       />
@@ -348,6 +400,7 @@ export function ShelfApp({
           newGameEligibleCount={newGamePool.length}
           currentSelectionCount={filteredGames.length}
           lastPsnSyncAt={library.lastPsnSyncAt}
+          playerProfile={library.playerProfile}
           onDrawNewGame={() => setDrawState({ open: true, mode: "new" })}
           onDrawFromSelection={() =>
             setDrawState({ open: true, mode: "selection" })
@@ -418,6 +471,7 @@ export function ShelfApp({
                 key={game.id}
                 game={game}
                 serialNumber={idx + 1}
+                playerName={library.playerProfile?.onlineId}
                 onSelect={(g) => setSelectedGameId(g.id)}
                 onNotify={notify}
               />
@@ -467,6 +521,13 @@ export function ShelfApp({
         lastPsnSyncAt={library.lastPsnSyncAt}
         onClose={() => setPsnModalOpen(false)}
         onSync={handlePsnSync}
+      />
+
+      <SheetCleanupModal
+        open={sheetModalOpen}
+        games={library.games}
+        onClose={() => setSheetModalOpen(false)}
+        onBulkAction={handleBulkAction}
       />
 
       <AuthModal

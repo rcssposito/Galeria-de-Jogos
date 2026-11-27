@@ -8,6 +8,7 @@ import {
   pickRandomGame,
 } from "../game-helpers.ts";
 import { mergePsnDataIntoLibrary } from "../psn.ts";
+import { matchLibraryAgainstSheet, parseSheetText } from "../sheet-matcher.ts";
 import type { GameEntry, LibraryData } from "../types.ts";
 
 function makeGame(overrides: Partial<GameEntry> = {}): GameEntry {
@@ -417,5 +418,33 @@ describe("mergePsnDataIntoLibrary", () => {
     assert.equal(library.games[0].completed, false);
     assert.equal(library.games[0].completedManualOverride, true);
     assert.equal(library.games[0].editions[0].trophies?.progress, 100);
+  });
+});
+
+describe("sheet-matcher", () => {
+  it("parses Google Sheets TSV and identifies games missing from the sheet", () => {
+    const rows = parseSheetText(
+      "Jogos\tTerminado?\n" +
+        "A Plague Tale: Innocence\tTRUE\n" +
+        "Assassin's Creed 02.1 - Brotherhood\tFALSE\n" +
+        "Dark Pictures - 2 - Little Hope\tFALSE\n"
+    );
+
+    assert.equal(rows.length, 3);
+    assert.equal(rows[0].completed, true);
+
+    const games: GameEntry[] = [
+      makeGame({ id: "g1", title: "A Plague Tale: Innocence™", completed: false }),
+      makeGame({ id: "g2", title: "Assassin's Creed® Brotherhood" }),
+      makeGame({ id: "g3", title: "The Dark Pictures Anthology: Little Hope" }),
+      makeGame({ id: "g4", title: "Free Demo Chorume Beta" }),
+    ];
+
+    const result = matchLibraryAgainstSheet(games, rows);
+    assert.equal(result.matched.length, 3);
+    assert.equal(result.notInSheet.length, 1);
+    assert.equal(result.notInSheet[0].id, "g4");
+    assert.equal(result.matchedCompletedToSync.length, 1);
+    assert.equal(result.matchedCompletedToSync[0].id, "g1");
   });
 });

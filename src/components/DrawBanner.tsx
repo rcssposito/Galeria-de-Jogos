@@ -1,6 +1,9 @@
 "use client";
 
-import { Dices, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { Dices, Sparkles, Trophy, User } from "lucide-react";
+import type { PlayerProfile } from "@/lib/types";
+import { TrophyIcon } from "./TrophyIcon";
 
 interface DrawBannerProps {
   totalGames: number;
@@ -9,6 +12,7 @@ interface DrawBannerProps {
   newGameEligibleCount: number;
   currentSelectionCount: number;
   lastPsnSyncAt?: string;
+  playerProfile?: PlayerProfile;
   onDrawNewGame: () => void;
   onDrawFromSelection: () => void;
 }
@@ -20,9 +24,12 @@ export function DrawBanner({
   newGameEligibleCount,
   currentSelectionCount,
   lastPsnSyncAt,
+  playerProfile,
   onDrawNewGame,
   onDrawFromSelection,
 }: DrawBannerProps) {
+  const [avatarFailed, setAvatarFailed] = useState(false);
+
   const formattedSync = lastPsnSyncAt
     ? new Intl.DateTimeFormat("pt-BR", {
         day: "2-digit",
@@ -32,23 +39,110 @@ export function DrawBanner({
       }).format(new Date(lastPsnSyncAt))
     : null;
 
+  const earned = playerProfile?.earnedTrophies;
+  const totalTrophies = earned
+    ? earned.platinum + earned.gold + earned.silver + earned.bronze
+    : 0;
+
   return (
     <section className="rounded-3xl border border-[#EAE4F7] bg-white p-5 shadow-sm shadow-violet-950/[0.03] sm:p-6">
       <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F3EEFF] px-3 py-1 text-xs font-semibold text-violet-700">
-              <Sparkles className="h-3.5 w-3.5" />
-              Sua estante pessoal
-            </span>
-            {formattedSync ? (
-              <span className="text-xs font-medium text-[#5F5675]">
-                Última sincronização PSN: {formattedSync}
-              </span>
-            ) : null}
-          </div>
+        <div className="space-y-3.5">
+          {playerProfile ? (
+            <div className="flex flex-wrap items-center gap-3.5">
+              <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-violet-300 bg-[#F3EEFF] shadow-sm">
+                {playerProfile.avatarUrl && !avatarFailed ? (
+                  <img
+                    src={playerProfile.avatarUrl}
+                    alt={`Avatar de ${playerProfile.onlineId}`}
+                    onError={() => setAvatarFailed(true)}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-violet-700">
+                    <User className="h-6 w-6" />
+                  </div>
+                )}
+              </div>
 
-          <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-lg font-extrabold tracking-tight text-[#1E182E]">
+                    {playerProfile.onlineId}
+                  </span>
+                  {playerProfile.isPlus ? (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-amber-800">
+                      PS PLUS
+                    </span>
+                  ) : null}
+                  {playerProfile.trophyLevel ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F3EEFF] px-2.5 py-0.5 text-[11px] font-bold text-violet-800">
+                      <Trophy className="h-3 w-3 text-violet-600" />
+                      <span>Nível {playerProfile.trophyLevel}</span>
+                      {typeof playerProfile.trophyLevelProgress === "number" ? (
+                        <span className="text-[10px] font-semibold text-violet-600">
+                          ({playerProfile.trophyLevelProgress}%)
+                        </span>
+                      ) : null}
+                    </span>
+                  ) : null}
+                </div>
+
+                {earned ? (
+                  <div className="flex flex-wrap items-center gap-2 pt-1 text-sm font-semibold text-[#5F5675]">
+                    <span
+                      className="inline-flex items-center gap-2 rounded-xl bg-[#F5F0FF] px-2.5 py-1.5 text-violet-900 ring-1 ring-violet-200/70"
+                      title="Platina"
+                    >
+                      <TrophyIcon grade="platinum" className="h-6 w-6 shrink-0" />
+                      <span className="font-extrabold tabular-nums">
+                        {earned.platinum.toLocaleString("pt-BR")}
+                      </span>
+                    </span>
+                    <span
+                      className="inline-flex items-center gap-2 rounded-xl bg-amber-50/80 px-2.5 py-1.5 text-amber-900 ring-1 ring-amber-200/60"
+                      title="Ouro"
+                    >
+                      <TrophyIcon grade="gold" className="h-6 w-6 shrink-0" />
+                      <span className="font-extrabold tabular-nums">
+                        {earned.gold.toLocaleString("pt-BR")}
+                      </span>
+                    </span>
+                    <span
+                      className="inline-flex items-center gap-2 rounded-xl bg-slate-50 px-2.5 py-1.5 text-slate-700 ring-1 ring-slate-200/80"
+                      title="Prata"
+                    >
+                      <TrophyIcon grade="silver" className="h-6 w-6 shrink-0" />
+                      <span className="font-extrabold tabular-nums">
+                        {earned.silver.toLocaleString("pt-BR")}
+                      </span>
+                    </span>
+                    <span
+                      className="inline-flex items-center gap-2 rounded-xl bg-orange-50/70 px-2.5 py-1.5 text-orange-950 ring-1 ring-orange-200/70"
+                      title="Bronze"
+                    >
+                      <TrophyIcon grade="bronze" className="h-6 w-6 shrink-0" />
+                      <span className="font-extrabold tabular-nums">
+                        {earned.bronze.toLocaleString("pt-BR")}
+                      </span>
+                    </span>
+                    <span className="text-xs font-medium text-[#8E84A6]">
+                      ({totalTrophies.toLocaleString("pt-BR")} troféus)
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#F3EEFF] px-3 py-1 text-xs font-semibold text-violet-700">
+                <Sparkles className="h-3.5 w-3.5" />
+                Sua estante pessoal
+              </span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
             <div>
               <span className="text-2xl font-extrabold tracking-tight text-[#1E182E]">
                 {totalGames}
@@ -75,6 +169,11 @@ export function DrawBanner({
               </strong>{" "}
               nunca iniciados
             </div>
+            {formattedSync ? (
+              <span className="text-xs font-medium text-[#8E84A6]">
+                • Sync {formattedSync}
+              </span>
+            ) : null}
           </div>
         </div>
 

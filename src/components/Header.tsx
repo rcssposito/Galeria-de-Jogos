@@ -1,6 +1,15 @@
 "use client";
 
-import { Dices, Lock, LogOut, Plus, RefreshCw, Sparkles, Unlock } from "lucide-react";
+import {
+  Dices,
+  FileSpreadsheet,
+  Lock,
+  LogOut,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  Unlock,
+} from "lucide-react";
 
 interface HeaderProps {
   passwordRequired: boolean;
@@ -8,6 +17,7 @@ interface HeaderProps {
   onOpenDraw: () => void;
   onOpenAdd: () => void;
   onOpenPsnSync: () => void;
+  onOpenSheetCleanup: () => void;
   onOpenAuth: () => void;
   onLogout: () => void;
 }
@@ -18,6 +28,7 @@ export function Header({
   onOpenDraw,
   onOpenAdd,
   onOpenPsnSync,
+  onOpenSheetCleanup,
   onOpenAuth,
   onLogout,
 }: HeaderProps) {
@@ -66,6 +77,16 @@ export function Header({
             <RefreshCw className="h-4 w-4 text-violet-600" />
             <span className="hidden md:inline">Sincronizar PSN</span>
             <span className="md:hidden">PSN</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenSheetCleanup}
+            title="Comparar com planilha e limpar jogos em massa"
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-[#EAE4F7] bg-white px-3.5 py-2 text-sm font-semibold text-[#1E182E] transition-all hover:border-violet-300 hover:bg-[#FAF8FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 active:scale-[0.98]"
+          >
+            <FileSpreadsheet className="h-4 w-4 text-violet-600" />
+            <span className="hidden lg:inline">Planilha</span>
           </button>
 
           {passwordRequired ? (

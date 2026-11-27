@@ -28,6 +28,7 @@ import {
 } from "@/lib/game-helpers";
 import type { GameEdition, GameEntry, OwnershipType, Platform } from "@/lib/types";
 import { GameCover } from "./GameCover";
+import { TrophyIcon } from "./TrophyIcon";
 
 interface CoverOption {
   title: string;
@@ -503,25 +504,29 @@ export function GameDetailDrawer({
               </div>
 
               <div className="grid grid-cols-4 gap-2 pt-0.5 text-center text-[11px]">
-                <div className="rounded-xl bg-white px-2 py-1.5 ring-1 ring-[#EAE4F7]">
+                <div className="rounded-xl bg-white px-2 py-2 ring-1 ring-[#EAE4F7]">
+                  <TrophyIcon grade="platinum" className="mx-auto mb-1 h-7 w-7" />
                   <div className="font-extrabold text-violet-700">
                     {trophies.earned.platinum}/{trophies.defined.platinum}
                   </div>
                   <div className="text-[10px] text-[#5F5675]">Platina</div>
                 </div>
-                <div className="rounded-xl bg-white px-2 py-1.5 ring-1 ring-[#EAE4F7]">
+                <div className="rounded-xl bg-white px-2 py-2 ring-1 ring-[#EAE4F7]">
+                  <TrophyIcon grade="gold" className="mx-auto mb-1 h-7 w-7" />
                   <div className="font-extrabold text-amber-600">
                     {trophies.earned.gold}/{trophies.defined.gold}
                   </div>
                   <div className="text-[10px] text-[#5F5675]">Ouro</div>
                 </div>
-                <div className="rounded-xl bg-white px-2 py-1.5 ring-1 ring-[#EAE4F7]">
+                <div className="rounded-xl bg-white px-2 py-2 ring-1 ring-[#EAE4F7]">
+                  <TrophyIcon grade="silver" className="mx-auto mb-1 h-7 w-7" />
                   <div className="font-extrabold text-slate-600">
                     {trophies.earned.silver}/{trophies.defined.silver}
                   </div>
                   <div className="text-[10px] text-[#5F5675]">Prata</div>
                 </div>
-                <div className="rounded-xl bg-white px-2 py-1.5 ring-1 ring-[#EAE4F7]">
+                <div className="rounded-xl bg-white px-2 py-2 ring-1 ring-[#EAE4F7]">
+                  <TrophyIcon grade="bronze" className="mx-auto mb-1 h-7 w-7" />
                   <div className="font-extrabold text-amber-800">
                     {trophies.earned.bronze}/{trophies.defined.bronze}
                   </div>

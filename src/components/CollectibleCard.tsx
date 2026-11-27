@@ -16,6 +16,7 @@ import { GameCover } from "./GameCover";
 interface CollectibleCardProps {
   game: GameEntry;
   serialNumber: number;
+  playerName?: string;
   onSelect: (game: GameEntry) => void;
   onNotify?: (message: string, tone?: "success" | "error") => void;
 }
@@ -23,6 +24,7 @@ interface CollectibleCardProps {
 export function CollectibleCard({
   game,
   serialNumber,
+  playerName,
   onSelect,
   onNotify,
 }: CollectibleCardProps) {
@@ -65,7 +67,7 @@ export function CollectibleCard({
     if (downloading) return;
     setDownloading(true);
     try {
-      await downloadCollectibleCardPng(game, serialNumber);
+      await downloadCollectibleCardPng(game, serialNumber, playerName);
       onNotify?.(`Card de ${game.title} baixado em PNG!`);
     } catch {
       onNotify?.("Não foi possível gerar o PNG deste card.", "error");
@@ -189,7 +191,7 @@ export function CollectibleCard({
 
               {/* Footer line */}
               <div className="flex items-center justify-between px-1 text-[9px] font-bold tracking-wider text-violet-100/90">
-                <span>ESTANTE PS</span>
+                <span className="truncate">{playerName || "ESTANTE PS"}</span>
                 <span className="flex items-center gap-1.5">
                   {tier.stars ? (
                     <span className="text-amber-300">{tier.stars}</span>

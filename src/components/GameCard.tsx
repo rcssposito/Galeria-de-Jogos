@@ -11,6 +11,7 @@ import {
 } from "@/lib/game-helpers";
 import type { GameEntry } from "@/lib/types";
 import { GameCover } from "./GameCover";
+import { TrophyIcon } from "./TrophyIcon";
 
 interface GameCardProps {
   game: GameEntry;
@@ -97,13 +98,11 @@ export function GameCard({ game, onSelect }: GameCardProps) {
                   trophies.hasPlatinum ? "text-violet-700" : "text-[#5F5675]"
                 }`}
               >
-                <Trophy
-                  className={`h-3 w-3 ${
-                    trophies.hasPlatinum
-                      ? "fill-violet-500 text-violet-600"
-                      : "text-amber-500"
-                  }`}
-                />
+                {trophies.hasPlatinum ? (
+                  <TrophyIcon grade="platinum" className="h-4 w-4 shrink-0" />
+                ) : (
+                  <Trophy className="h-3.5 w-3.5 text-amber-500" />
+                )}
                 <span>{trophies.progress}%</span>
                 {trophies.hasPlatinum ? (
                   <span className="rounded bg-[#EDE9FE] px-1 py-px text-[9px] font-extrabold uppercase tracking-wide text-violet-800">
@@ -116,19 +115,19 @@ export function GameCard({ game, onSelect }: GameCardProps) {
                 <span className="flex items-center gap-1.5 font-semibold tabular-nums text-[#5F5675]">
                   {trophies.earned.gold > 0 ? (
                     <span className="inline-flex items-center gap-0.5" title="Ouro">
-                      <span className="h-2 w-2 rounded-full bg-amber-400" />
+                      <TrophyIcon grade="gold" className="h-4 w-4 shrink-0" />
                       {trophies.earned.gold}
                     </span>
                   ) : null}
                   {trophies.earned.silver > 0 ? (
                     <span className="inline-flex items-center gap-0.5" title="Prata">
-                      <span className="h-2 w-2 rounded-full bg-slate-400" />
+                      <TrophyIcon grade="silver" className="h-4 w-4 shrink-0" />
                       {trophies.earned.silver}
                     </span>
                   ) : null}
                   {trophies.earned.bronze > 0 ? (
                     <span className="inline-flex items-center gap-0.5" title="Bronze">
-                      <span className="h-2 w-2 rounded-full bg-amber-700" />
+                      <TrophyIcon grade="bronze" className="h-4 w-4 shrink-0" />
                       {trophies.earned.bronze}
                     </span>
                   ) : null}

@@ -46,6 +46,21 @@ function isRunningOnVercel(): boolean {
   return Boolean(process.env.VERCEL);
 }
 
+function isAccessModeMismatch(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message : String(error ?? "");
+  return /cannot use private access|public store/i.test(msg);
+}
+
+function parseLibraryPayload(raw: string): LibraryData {
+  const parsed = JSON.parse(raw) as Partial<LibraryData>;
+  return {
+    version: parsed.version ?? 1,
+    lastPsnSyncAt: parsed.lastPsnSyncAt,
+    ignoredPsn: parsed.ignoredPsn,
+    games: Array.isArray(parsed.games) ? parsed.games : [],
+  };
+}
+
 /**
  * Serializes read-modify-write operations on the library in memory
  * so concurrent requests never overwrite or corrupt data/library.json.
@@ -61,26 +76,28 @@ export async function loadLibrary(): Promise<LibraryData> {
   const blob = getBlobConfig();
 
   if (blob.enabled) {
-    const { list } = await import("@vercel/blob");
-    const result = await list({
-      prefix: BLOB_PATHNAME,
-      ...(blob.token ? { token: blob.token } : {}),
-    });
-    const match = result.blobs.find((b) => b.pathname === BLOB_PATHNAME);
-    if (!match) {
-      return createEmptyLibrary();
-    }
-    const res = await fetch(match.url, { cache: "no-store" });
-    if (!res.ok) {
-      throw new Error(`Falha ao ler biblioteca no Vercel Blob (${res.status}).`);
-    }
-    const parsed = (await res.json()) as Partial<LibraryData>;
-    return {
-      version: parsed.version ?? 1,
-      lastPsnSyncAt: parsed.lastPsnSyncAt,
-      ignoredPsn: parsed.ignoredPsn,
-      games: Array.isArray(parsed.games) ? parsed.games : [],
+    const { get } = await import("@vercel/blob");
+    const readWithAccess = async (access: "private" | "public") => {
+      const result = await get(BLOB_PATHNAME, {
+        access,
+        useCache: false,
+        ...(blob.token ? { token: blob.token } : {}),
+      });
+      if (!result || !result.stream) {
+        return createEmptyLibrary();
+      }
+      const text = await new Response(result.stream).text();
+      return parseLibraryPayload(text);
     };
+
+    try {
+      return await readWithAccess("private");
+    } catch (error) {
+      if (isAccessModeMismatch(error)) {
+        return await readWithAccess("public");
+      }
+      throw error;
+    }
   }
 
   if (isRunningOnVercel()) {
@@ -89,13 +106,7 @@ export async function loadLibrary(): Promise<LibraryData> {
 
   try {
     const raw = await fs.readFile(LOCAL_FILE_PATH, "utf8");
-    const parsed = JSON.parse(raw) as Partial<LibraryData>;
-    return {
-      version: parsed.version ?? 1,
-      lastPsnSyncAt: parsed.lastPsnSyncAt,
-      ignoredPsn: parsed.ignoredPsn,
-      games: Array.isArray(parsed.games) ? parsed.games : [],
-    };
+    return parseLibraryPayload(raw);
   } catch (err) {
     if ((err as NodeJS.ErrnoException)?.code === "ENOENT") {
       return createEmptyLibrary();
@@ -112,17 +123,30 @@ export async function saveLibrary(data: LibraryData): Promise<LibraryData> {
     games: data.games,
   };
 
+  const serialized = JSON.stringify(payload, null, 2);
   const blob = getBlobConfig();
 
   if (blob.enabled) {
     const { put } = await import("@vercel/blob");
-    await put(BLOB_PATHNAME, JSON.stringify(payload, null, 2), {
-      access: "public",
-      addRandomSuffix: false,
-      allowOverwrite: true,
-      contentType: "application/json",
-      ...(blob.token ? { token: blob.token } : {}),
-    });
+    const writeWithAccess = async (access: "private" | "public") => {
+      await put(BLOB_PATHNAME, serialized, {
+        access,
+        addRandomSuffix: false,
+        allowOverwrite: true,
+        contentType: "application/json",
+        ...(blob.token ? { token: blob.token } : {}),
+      });
+    };
+
+    try {
+      await writeWithAccess("private");
+    } catch (error) {
+      if (isAccessModeMismatch(error)) {
+        await writeWithAccess("public");
+      } else {
+        throw error;
+      }
+    }
     return payload;
   }
 
@@ -136,7 +160,7 @@ export async function saveLibrary(data: LibraryData): Promise<LibraryData> {
   await fs.mkdir(dir, { recursive: true });
   const tmpPath = path.join(dir, `library.${crypto.randomUUID()}.tmp`);
   try {
-    await fs.writeFile(tmpPath, JSON.stringify(payload, null, 2), "utf8");
+    await fs.writeFile(tmpPath, serialized, "utf8");
     await fs.rename(tmpPath, LOCAL_FILE_PATH);
   } catch (error) {
     await fs.unlink(tmpPath).catch(() => undefined);

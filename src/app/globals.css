@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #faf8ff;
+  --bg-surface: #ffffff;
+  --bg-lilac-soft: #f3eeff;
+  --bg-lilac-tint: #ede9fe;
+  --border-subtle: #eae4f7;
+  --text-primary: #1e182e;
+  --text-secondary: #5f5675;
+  --accent: #7c3aed;
+  --accent-hover: #6d28d9;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: "Plus Jakarta Sans", "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+/* Subtle custom scrollbar matching lilac light theme */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f5f1ff;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d5c7f7;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #b79ef2;
+}
+
+@keyframes floatIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-float-in {
+  animation: floatIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}

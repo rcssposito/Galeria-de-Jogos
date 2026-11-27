@@ -25,6 +25,7 @@ import {
   getGameTrophySummary,
   hasGameStarted,
   isGameAvailable,
+  normalizeGameTitle,
 } from "@/lib/game-helpers";
 import type { GameEdition, GameEntry, OwnershipType, Platform } from "@/lib/types";
 import { GameCover } from "./GameCover";
@@ -89,7 +90,8 @@ export function GameDetailDrawer({
   const [newPlat, setNewPlat] = useState<Platform>("PS5");
   const [newOwnership, setNewOwnership] = useState<OwnershipType>("fisico");
 
-  const [mergeTargetId, setMergeTargetId] = useState("");
+  const [mergeSearch, setMergeSearch] = useState("");
+  const [mergingId, setMergingId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   useEffect(() => {
@@ -102,7 +104,8 @@ export function GameDetailDrawer({
       setEditingCover(false);
       setCoverOptions([]);
       setAddingEdition(false);
-      setMergeTargetId("");
+      setMergeSearch("");
+      setMergingId(null);
       setConfirmDelete(false);
     }
   }, [game]);
@@ -128,8 +131,28 @@ export function GameDetailDrawer({
   const started = hasGameStarted(currentGame);
   const trophies = getGameTrophySummary(currentGame);
   const otherGames = allGames
-    .filter((g) => g.id !== currentGame.id)
+    .filter((g) => g.id !== currentGame.id && !g.hidden)
     .sort((a, b) => a.title.localeCompare(b.title, "pt-BR"));
+
+  const mergeQuery = normalizeGameTitle(mergeSearch);
+  const rawMergeQuery = mergeSearch.trim().toLowerCase();
+  const currentTokens = normalizeGameTitle(currentGame.title)
+    .split(" ")
+    .filter((t) => t.length >= 4);
+
+  const mergeCandidates = rawMergeQuery
+    ? otherGames
+        .filter(
+          (g) =>
+            g.title.toLowerCase().includes(rawMergeQuery) ||
+            (mergeQuery.length > 0 && g.normalizedTitle.includes(mergeQuery))
+        )
+        .slice(0, 8)
+    : otherGames
+        .filter((g) =>
+          currentTokens.some((tok) => g.normalizedTitle.includes(tok))
+        )
+        .slice(0, 4);
 
   async function handleSaveNotes() {
     setSavingNotes(true);
@@ -187,10 +210,12 @@ export function GameDetailDrawer({
     if (ok) setAddingEdition(false);
   }
 
-  async function handleMerge() {
-    if (!mergeTargetId) return;
-    const ok = await onPatch(currentGame.id, { mergeFromId: mergeTargetId });
-    if (ok) setMergeTargetId("");
+  async function handleMerge(sourceId: string) {
+    if (!sourceId || mergingId) return;
+    setMergingId(sourceId);
+    const ok = await onPatch(currentGame.id, { mergeFromId: sourceId });
+    setMergingId(null);
+    if (ok) setMergeSearch("");
   }
 
   async function handleSaveTitle(e?: React.FormEvent) {
@@ -694,34 +719,84 @@ export function GameDetailDrawer({
 
           {/* Merge with another entry */}
           {otherGames.length > 0 ? (
-            <div className="space-y-2 rounded-2xl border border-[#EAE4F7] bg-[#FAF8FF] p-3.5">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-[#5F5675]">
-                <GitMerge className="h-3.5 w-3.5 text-violet-600" />
-                <span>Unificar com outro jogo duplicado</span>
+            <div className="space-y-2.5 rounded-2xl border border-[#EAE4F7] bg-[#FAF8FF] p-3.5">
+              <div className="flex items-center justify-between gap-2 text-xs font-semibold text-[#5F5675]">
+                <span className="inline-flex items-center gap-1.5">
+                  <GitMerge className="h-3.5 w-3.5 text-violet-600" />
+                  <span>Unificar com outro jogo duplicado</span>
+                </span>
+                {!rawMergeQuery && mergeCandidates.length > 0 ? (
+                  <span className="text-[10px] font-bold text-violet-700">
+                    Sugestões
+                  </span>
+                ) : null}
               </div>
-              <div className="flex gap-2">
-                <select
-                  value={mergeTargetId}
-                  onChange={(e) => setMergeTargetId(e.target.value)}
-                  aria-label="Selecionar jogo para mesclar"
-                  className="h-9 min-w-0 flex-1 rounded-xl border border-[#EAE4F7] bg-white px-2.5 text-xs text-[#1E182E]"
-                >
-                  <option value="">Escolha outro título para absorver...</option>
-                  {otherGames.map((g) => (
-                    <option key={g.id} value={g.id}>
-                      {g.title}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  disabled={!mergeTargetId}
-                  onClick={handleMerge}
-                  className="h-9 rounded-xl border border-[#DDD3F5] bg-white px-3 text-xs font-semibold text-violet-700 hover:bg-[#F3EEFF] disabled:opacity-40"
-                >
-                  Mesclar
-                </button>
+
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8E84A6]" />
+                <input
+                  type="search"
+                  value={mergeSearch}
+                  onChange={(e) => setMergeSearch(e.target.value)}
+                  placeholder="Buscar jogo visível para absorver nesta ficha..."
+                  aria-label="Buscar jogo para mesclar"
+                  className="h-9 w-full rounded-xl border border-[#EAE4F7] bg-white pl-8 pr-3 text-xs text-[#1E182E] placeholder:text-[#8E84A6] focus:border-violet-400 focus:outline-none focus:ring-2 focus:ring-violet-200"
+                />
               </div>
+
+              {mergeCandidates.length > 0 ? (
+                <div className="max-h-56 space-y-1.5 overflow-y-auto pr-0.5">
+                  {mergeCandidates.map((candidate) => {
+                    const candidatePlatforms = getGamePlatforms(candidate);
+                    return (
+                      <div
+                        key={candidate.id}
+                        className="flex items-center justify-between gap-2.5 rounded-xl border border-[#EAE4F7] bg-white p-2"
+                      >
+                        <div className="h-10 w-8 shrink-0 overflow-hidden rounded-lg border border-[#EAE4F7] bg-[#F3EEFF]">
+                          <GameCover
+                            title={candidate.title}
+                            coverUrl={candidate.coverUrl}
+                          />
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-xs font-bold text-[#1E182E]">
+                            {candidate.title}
+                          </div>
+                          <div className="mt-0.5 flex flex-wrap gap-1">
+                            {candidatePlatforms.map((p) => (
+                              <span
+                                key={p}
+                                className="rounded bg-[#F3EEFF] px-1.5 py-px text-[9px] font-bold text-violet-800"
+                              >
+                                {p}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={mergingId === candidate.id}
+                          onClick={() => handleMerge(candidate.id)}
+                          className="h-8 shrink-0 rounded-lg border border-[#DDD3F5] bg-[#F3EEFF] px-2.5 text-[11px] font-bold text-violet-700 hover:bg-[#E8DFFE] disabled:opacity-50"
+                        >
+                          {mergingId === candidate.id ? "Unindo..." : "Mesclar"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : rawMergeQuery ? (
+                <p className="text-[11px] text-[#8E84A6]">
+                  Nenhum jogo visível encontrado para &ldquo;{mergeSearch}&rdquo;.
+                </p>
+              ) : (
+                <p className="text-[11px] text-[#8E84A6]">
+                  Digite o nome de outro título visível da estante para unir suas edições.
+                </p>
+              )}
             </div>
           ) : null}
         </div>

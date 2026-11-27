@@ -3,6 +3,7 @@ import type {
   GameEdition,
   GameEntry,
   Platform,
+  TrophyCounts,
 } from "./types.ts";
 
 const PLATFORM_ORDER: Platform[] = [
@@ -71,15 +72,71 @@ export function isGameAvailable(game: GameEntry): boolean {
   return game.editions.some((ed) => ed.available);
 }
 
+export interface GameTrophySummary {
+  progress: number;
+  hasPlatinum: boolean;
+  earnedTotal: number;
+  definedTotal: number;
+  earned: TrophyCounts;
+  defined: TrophyCounts;
+}
+
+function sumTrophyCounts(counts: TrophyCounts): number {
+  return counts.platinum + counts.gold + counts.silver + counts.bronze;
+}
+
 /**
- * A game is considered started if any linked edition has been opened or has playtime/playCount.
+ * Returns the highest-progress trophy summary across the game's editions,
+ * or null if no trophy metadata has been synced yet.
+ */
+export function getGameTrophySummary(
+  game: GameEntry
+): GameTrophySummary | null {
+  let best = null as GameTrophySummary | null;
+
+  for (const ed of game.editions) {
+    if (!ed.trophies) continue;
+    const earnedTotal = sumTrophyCounts(ed.trophies.earned);
+    const definedTotal = sumTrophyCounts(ed.trophies.defined);
+    const candidate: GameTrophySummary = {
+      progress: ed.trophies.progress,
+      hasPlatinum: ed.trophies.earned.platinum > 0,
+      earnedTotal,
+      definedTotal,
+      earned: ed.trophies.earned,
+      defined: ed.trophies.defined,
+    };
+
+    if (
+      !best ||
+      candidate.progress > best.progress ||
+      (candidate.progress === best.progress &&
+        Number(candidate.hasPlatinum) > Number(best.hasPlatinum)) ||
+      (candidate.progress === best.progress &&
+        candidate.earnedTotal > best.earnedTotal)
+    ) {
+      best = candidate;
+    }
+  }
+
+  return best;
+}
+
+export function hasGamePlatinum(game: GameEntry): boolean {
+  return game.editions.some((ed) => (ed.trophies?.earned.platinum ?? 0) > 0);
+}
+
+/**
+ * A game is considered started if any linked edition has been opened or has playtime/playCount/trophies.
  */
 export function hasGameStarted(game: GameEntry): boolean {
   return game.editions.some(
     (ed) =>
       ed.hasStarted === true ||
       (ed.playDurationMinutes ?? 0) > 0 ||
-      (ed.playCount ?? 0) > 0
+      (ed.playCount ?? 0) > 0 ||
+      (ed.trophies?.progress ?? 0) > 0 ||
+      (ed.trophies ? sumTrophyCounts(ed.trophies.earned) > 0 : false)
   );
 }
 
@@ -153,6 +210,9 @@ export function filterAndSortGames(
       case "unstarted":
         if (!isEligibleForNewGameDraw(game)) return false;
         break;
+      case "platinum":
+        if (!hasGamePlatinum(game)) return false;
+        break;
       case "unavailable":
         if (isGameAvailable(game)) return false;
         break;
@@ -180,6 +240,15 @@ export function filterAndSortGames(
       case "playtime": {
         const pa = getGamePlaytimeMinutes(a);
         const pb = getGamePlaytimeMinutes(b);
+        if (pb !== pa) return pb - pa;
+        return a.title.localeCompare(b.title, "pt-BR");
+      }
+      case "trophies": {
+        const ta = getGameTrophySummary(a)?.progress ?? -1;
+        const tb = getGameTrophySummary(b)?.progress ?? -1;
+        if (tb !== ta) return tb - ta;
+        const pa = Number(hasGamePlatinum(a));
+        const pb = Number(hasGamePlatinum(b));
         if (pb !== pa) return pb - pa;
         return a.title.localeCompare(b.title, "pt-BR");
       }

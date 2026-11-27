@@ -9,6 +9,21 @@ export type Platform =
 
 export type OwnershipType = "digital" | "fisico" | "ps_plus" | "manual";
 
+export interface TrophyCounts {
+  platinum: number;
+  gold: number;
+  silver: number;
+  bronze: number;
+}
+
+export interface TrophyProgress {
+  npCommunicationId?: string;
+  progress: number;
+  earned: TrophyCounts;
+  defined: TrophyCounts;
+  lastUpdatedAt?: string;
+}
+
 export interface GameEdition {
   id: string;
   platform: Platform;
@@ -25,6 +40,7 @@ export interface GameEdition {
   playDurationMinutes?: number;
   playCount?: number;
   lastPlayedAt?: string;
+  trophies?: TrophyProgress;
 }
 
 export interface GameEntry {
@@ -34,6 +50,7 @@ export interface GameEntry {
   coverUrl?: string;
   completed: boolean;
   completedAt?: string;
+  completedManualOverride?: boolean;
   rating: number | null;
   notes: string;
   hidden?: boolean;
@@ -61,10 +78,11 @@ export type StatusFilter =
   | "pending"
   | "completed"
   | "unstarted"
+  | "platinum"
   | "unavailable"
   | "hidden";
 
-export type SortOption = "alpha" | "rating" | "recent" | "playtime";
+export type SortOption = "alpha" | "rating" | "recent" | "playtime" | "trophies";
 
 export interface FilterState {
   search: string;

@@ -16,11 +16,13 @@ import {
   Search,
   Star,
   Trash2,
+  Trophy,
   X,
 } from "lucide-react";
 import {
   formatPlaytime,
   getGamePlatforms,
+  getGameTrophySummary,
   hasGameStarted,
   isGameAvailable,
 } from "@/lib/game-helpers";
@@ -123,6 +125,7 @@ export function GameDetailDrawer({
   const platforms = getGamePlatforms(currentGame);
   const available = isGameAvailable(currentGame);
   const started = hasGameStarted(currentGame);
+  const trophies = getGameTrophySummary(currentGame);
   const otherGames = allGames
     .filter((g) => g.id !== currentGame.id)
     .sort((a, b) => a.title.localeCompare(b.title, "pt-BR"));
@@ -472,6 +475,59 @@ export function GameDetailDrawer({
                   ))}
                 </div>
               ) : null}
+            </div>
+          ) : null}
+
+          {/* Trophies */}
+          {trophies ? (
+            <div className="space-y-2.5 rounded-2xl border border-[#EAE4F7] bg-[#FAF8FF] p-4">
+              <div className="flex items-center justify-between text-xs">
+                <span className="inline-flex items-center gap-1.5 font-bold text-[#1E182E]">
+                  <Trophy className="h-4 w-4 text-violet-600" />
+                  Troféus PSN ({trophies.earnedTotal}/{trophies.definedTotal})
+                </span>
+                <span className="font-extrabold text-violet-700">
+                  {trophies.progress}%
+                </span>
+              </div>
+
+              <div className="h-2 overflow-hidden rounded-full bg-[#EAE4F7]">
+                <div
+                  className={`h-full rounded-full ${
+                    trophies.hasPlatinum
+                      ? "bg-gradient-to-r from-cyan-400 via-violet-500 to-fuchsia-500"
+                      : "bg-[#7C3AED]"
+                  }`}
+                  style={{ width: `${Math.min(100, Math.max(0, trophies.progress))}%` }}
+                />
+              </div>
+
+              <div className="grid grid-cols-4 gap-2 pt-0.5 text-center text-[11px]">
+                <div className="rounded-xl bg-white px-2 py-1.5 ring-1 ring-[#EAE4F7]">
+                  <div className="font-extrabold text-violet-700">
+                    {trophies.earned.platinum}/{trophies.defined.platinum}
+                  </div>
+                  <div className="text-[10px] text-[#5F5675]">Platina</div>
+                </div>
+                <div className="rounded-xl bg-white px-2 py-1.5 ring-1 ring-[#EAE4F7]">
+                  <div className="font-extrabold text-amber-600">
+                    {trophies.earned.gold}/{trophies.defined.gold}
+                  </div>
+                  <div className="text-[10px] text-[#5F5675]">Ouro</div>
+                </div>
+                <div className="rounded-xl bg-white px-2 py-1.5 ring-1 ring-[#EAE4F7]">
+                  <div className="font-extrabold text-slate-600">
+                    {trophies.earned.silver}/{trophies.defined.silver}
+                  </div>
+                  <div className="text-[10px] text-[#5F5675]">Prata</div>
+                </div>
+                <div className="rounded-xl bg-white px-2 py-1.5 ring-1 ring-[#EAE4F7]">
+                  <div className="font-extrabold text-amber-800">
+                    {trophies.earned.bronze}/{trophies.defined.bronze}
+                  </div>
+                  <div className="text-[10px] text-[#5F5675]">Bronze</div>
+                </div>
+              </div>
             </div>
           ) : null}
 

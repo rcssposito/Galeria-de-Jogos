@@ -80,6 +80,7 @@ export async function PATCH(
 
     if (typeof body.completed === "boolean") {
       target.completed = body.completed;
+      target.completedManualOverride = true;
       target.completedAt = body.completed
         ? target.completedAt ?? now
         : undefined;

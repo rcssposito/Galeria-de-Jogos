@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpDown, Search, X } from "lucide-react";
+import { ArrowUpDown, LayoutGrid, Search, Sparkles, X } from "lucide-react";
 import type { FilterState, Platform, SortOption, StatusFilter } from "@/lib/types";
 
 interface FilterBarProps {
@@ -8,6 +8,8 @@ interface FilterBarProps {
   availablePlatforms: Platform[];
   totalMatched: number;
   hiddenCount: number;
+  viewMode: "shelf" | "cards";
+  onViewModeChange: (mode: "shelf" | "cards") => void;
   onChange: (next: FilterState) => void;
 }
 
@@ -16,6 +18,7 @@ const STATUS_OPTIONS: Array<{ value: StatusFilter; label: string }> = [
   { value: "pending", label: "Pendentes" },
   { value: "completed", label: "Zerados" },
   { value: "unstarted", label: "Nunca iniciados" },
+  { value: "platinum", label: "Platinados" },
   { value: "unavailable", label: "Indisponíveis" },
 ];
 
@@ -24,6 +27,7 @@ const SORT_OPTIONS: Array<{ value: SortOption; label: string }> = [
   { value: "rating", label: "Melhor nota" },
   { value: "recent", label: "Mais recentes" },
   { value: "playtime", label: "Mais jogados" },
+  { value: "trophies", label: "Troféus (%)" },
 ];
 
 export function FilterBar({
@@ -31,6 +35,8 @@ export function FilterBar({
   availablePlatforms,
   totalMatched,
   hiddenCount,
+  viewMode,
+  onViewModeChange,
   onChange,
 }: FilterBarProps) {
   const platformChoices: Array<"all" | Platform> = [
@@ -68,7 +74,38 @@ export function FilterBar({
           ) : null}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label="Modo de visualização"
+            className="inline-flex h-11 items-center rounded-xl border border-[#EAE4F7] bg-[#FAF8FF] p-1"
+          >
+            <button
+              type="button"
+              onClick={() => onViewModeChange("shelf")}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all ${
+                viewMode === "shelf"
+                  ? "bg-white text-[#1E182E] shadow-sm ring-1 ring-[#EAE4F7]"
+                  : "text-[#5F5675] hover:text-violet-700"
+              }`}
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span>Estante</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => onViewModeChange("cards")}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-all ${
+                viewMode === "cards"
+                  ? "bg-[#7C3AED] text-white shadow-sm"
+                  : "text-[#5F5675] hover:text-violet-700"
+              }`}
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Cards</span>
+            </button>
+          </div>
+
           <div className="relative flex items-center">
             <ArrowUpDown className="pointer-events-none absolute left-3 h-3.5 w-3.5 text-[#5F5675]" />
             <select

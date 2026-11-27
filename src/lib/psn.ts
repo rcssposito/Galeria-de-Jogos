@@ -11,6 +11,8 @@ import type {
   OwnershipType,
   Platform,
   PsnSyncSummary,
+  TrophyCounts,
+  TrophyProgress,
 } from "./types.ts";
 
 export interface PsnPurchasedItem {
@@ -35,6 +37,17 @@ export interface PsnPlayedItem {
   playCount?: number;
   lastPlayedDateTime?: string;
   imageUrl?: string;
+}
+
+export interface PsnTrophyTitleItem {
+  npCommunicationId?: string;
+  trophyTitleName: string;
+  trophyTitleIconUrl?: string;
+  trophyTitlePlatform?: string;
+  progress: number;
+  earnedTrophies?: Partial<TrophyCounts>;
+  definedTrophies?: Partial<TrophyCounts>;
+  lastUpdatedDateTime?: string;
 }
 
 export function mapPsnPlatform(raw?: string): Platform {
@@ -131,7 +144,8 @@ export function mergePsnDataIntoLibrary(
   library: LibraryData,
   purchasedGames: PsnPurchasedItem[],
   playedGames: PsnPlayedItem[],
-  syncedAt: string = new Date().toISOString()
+  syncedAt: string = new Date().toISOString(),
+  trophyTitles: PsnTrophyTitleItem[] = []
 ): { library: LibraryData; summary: PsnSyncSummary } {
   const games: GameEntry[] = library.games.map((g) => ({
     ...g,
@@ -409,6 +423,141 @@ export function mergePsnDataIntoLibrary(
     }
   }
 
+  // Merge trophy progress & counts (including PS3 / PS Vita / disc titles)
+  for (const trophy of trophyTitles) {
+    if (!trophy.trophyTitleName) continue;
+    const normTitle = normalizeGameTitle(trophy.trophyTitleName);
+    if (
+      isIgnoredPsnItem(
+        library.ignoredPsn,
+        undefined,
+        undefined,
+        undefined,
+        normTitle
+      )
+    ) {
+      continue;
+    }
+
+    const platformRaw = (trophy.trophyTitlePlatform ?? "").split(",")[0];
+    const platform = mapPsnPlatform(platformRaw);
+    const earned: TrophyCounts = {
+      platinum: trophy.earnedTrophies?.platinum ?? 0,
+      gold: trophy.earnedTrophies?.gold ?? 0,
+      silver: trophy.earnedTrophies?.silver ?? 0,
+      bronze: trophy.earnedTrophies?.bronze ?? 0,
+    };
+    const defined: TrophyCounts = {
+      platinum: trophy.definedTrophies?.platinum ?? 0,
+      gold: trophy.definedTrophies?.gold ?? 0,
+      silver: trophy.definedTrophies?.silver ?? 0,
+      bronze: trophy.definedTrophies?.bronze ?? 0,
+    };
+    const earnedTotal =
+      earned.platinum + earned.gold + earned.silver + earned.bronze;
+    const trophyStarted = trophy.progress > 0 || earnedTotal > 0;
+    const autoComplete = earned.platinum > 0 || (trophy.progress ?? 0) >= 100;
+    const trophyProgress: TrophyProgress = {
+      npCommunicationId: trophy.npCommunicationId,
+      progress: trophy.progress ?? 0,
+      earned,
+      defined,
+      lastUpdatedAt: trophy.lastUpdatedDateTime,
+    };
+
+    let entry = trophy.npCommunicationId
+      ? games.find((g) =>
+          g.editions.some(
+            (ed) =>
+              ed.trophies?.npCommunicationId &&
+              ed.trophies.npCommunicationId === trophy.npCommunicationId
+          )
+        )
+      : undefined;
+
+    if (!entry) {
+      entry = findGameMatch(games, undefined, undefined, undefined, normTitle);
+    }
+
+    if (!entry) {
+      entry = {
+        id: crypto.randomUUID(),
+        title: trophy.trophyTitleName,
+        normalizedTitle: normTitle,
+        coverUrl: trophy.trophyTitleIconUrl,
+        completed: autoComplete,
+        completedAt: autoComplete
+          ? trophy.lastUpdatedDateTime ?? syncedAt
+          : undefined,
+        rating: null,
+        notes: "",
+        editions: [
+          {
+            id: crypto.randomUUID(),
+            platform,
+            ownership: "fisico",
+            available: true,
+            source: "psn",
+            psnImageUrl: trophy.trophyTitleIconUrl,
+            hasStarted: trophyStarted,
+            trophies: trophyProgress,
+          },
+        ],
+        createdAt: syncedAt,
+        updatedAt: syncedAt,
+      };
+      games.push(entry);
+      added += 1;
+      editionsLinked += 1;
+      touchedGameIds.add(entry.id);
+    } else {
+      if (!entry.coverUrl && trophy.trophyTitleIconUrl) {
+        entry.coverUrl = trophy.trophyTitleIconUrl;
+      }
+      if (autoComplete && !entry.completed && !entry.completedManualOverride) {
+        entry.completed = true;
+        entry.completedAt =
+          entry.completedAt ?? trophy.lastUpdatedDateTime ?? syncedAt;
+      }
+
+      const targetEdition =
+        (trophy.npCommunicationId
+          ? entry.editions.find(
+              (ed) => ed.trophies?.npCommunicationId === trophy.npCommunicationId
+            )
+          : undefined) ??
+        entry.editions.find((ed) => ed.platform === platform) ??
+        entry.editions[0];
+
+      if (targetEdition) {
+        targetEdition.trophies = trophyProgress;
+        if (trophyStarted) {
+          targetEdition.hasStarted = true;
+        }
+        targetEdition.psnImageUrl =
+          targetEdition.psnImageUrl ?? trophy.trophyTitleIconUrl;
+      } else {
+        entry.editions.push({
+          id: crypto.randomUUID(),
+          platform,
+          ownership: "fisico",
+          available: true,
+          source: "psn",
+          psnImageUrl: trophy.trophyTitleIconUrl,
+          hasStarted: trophyStarted,
+          trophies: trophyProgress,
+        });
+        editionsLinked += 1;
+      }
+
+      entry.updatedAt = syncedAt;
+      if (!touchedGameIds.has(entry.id)) {
+        updated += 1;
+        touchedGameIds.add(entry.id);
+      }
+    }
+  }
+
   return {
     library: {
       ...library,
@@ -471,5 +620,26 @@ export async function syncFromPsn(
     offset = resp.nextOffset;
   }
 
-  return mergePsnDataIntoLibrary(library, purchasedGames, playedGames);
+  const trophyTitles: PsnTrophyTitleItem[] = [];
+  let trophyOffset = 0;
+  while (true) {
+    const resp = await psn.getUserTitles(auth, "me", {
+      limit: 800,
+      offset: trophyOffset,
+    });
+    const batch = (resp?.trophyTitles ?? []) as PsnTrophyTitleItem[];
+    trophyTitles.push(...batch);
+    if (batch.length < 800 || !resp?.nextOffset) {
+      break;
+    }
+    trophyOffset = resp.nextOffset;
+  }
+
+  return mergePsnDataIntoLibrary(
+    library,
+    purchasedGames,
+    playedGames,
+    new Date().toISOString(),
+    trophyTitles
+  );
 }

@@ -17,6 +17,7 @@ import type {
 } from "@/lib/types";
 import { AddGameModal, type AddGamePayload } from "./AddGameModal";
 import { AuthModal } from "./AuthModal";
+import { CollectibleCard } from "./CollectibleCard";
 import { DrawBanner } from "./DrawBanner";
 import { DrawModal, type DrawMode } from "./DrawModal";
 import { FilterBar } from "./FilterBar";
@@ -52,6 +53,7 @@ export function ShelfApp({
     platform: "all",
     sort: "alpha",
   });
+  const [viewMode, setViewMode] = useState<"shelf" | "cards">("shelf");
 
   const [selectedGameId, setSelectedGameId] = useState<string | null>(null);
   const [addModalOpen, setAddModalOpen] = useState(false);
@@ -357,6 +359,8 @@ export function ShelfApp({
           availablePlatforms={availablePlatforms}
           totalMatched={filteredGames.length}
           hiddenCount={hiddenCount}
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
           onChange={setFilters}
         />
 
@@ -403,6 +407,21 @@ export function ShelfApp({
             <p className="mt-1 text-sm text-[#5F5675]">
               Tente limpar a busca ou escolher outra plataforma/status.
             </p>
+          </section>
+        ) : viewMode === "cards" ? (
+          <section
+            aria-label="Coleção de cards colecionáveis"
+            className="grid grid-cols-1 gap-7 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          >
+            {filteredGames.map((game, idx) => (
+              <CollectibleCard
+                key={game.id}
+                game={game}
+                serialNumber={idx + 1}
+                onSelect={(g) => setSelectedGameId(g.id)}
+                onNotify={notify}
+              />
+            ))}
           </section>
         ) : (
           <section

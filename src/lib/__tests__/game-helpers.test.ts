@@ -324,4 +324,98 @@ describe("mergePsnDataIntoLibrary", () => {
     assert.equal(summary.added, 1);
     assert.deepEqual(library.ignoredPsn?.conceptIds, ["888888"]);
   });
+
+  it("syncs PSN trophy progress, supports platinum filter and trophy sorting", () => {
+    const initial: LibraryData = {
+      version: 1,
+      games: [
+        makeGame({
+          id: "g-1",
+          title: "Astro Bot",
+          normalizedTitle: normalizeGameTitle("Astro Bot"),
+        }),
+      ],
+    };
+
+    const { library } = mergePsnDataIntoLibrary(
+      initial,
+      [],
+      [],
+      "2026-11-27T18:00:00.000Z",
+      [
+        {
+          npCommunicationId: "NPWR30001_00",
+          trophyTitleName: "Astro Bot",
+          trophyTitlePlatform: "PS5",
+          progress: 100,
+          earnedTrophies: { platinum: 1, gold: 2, silver: 10, bronze: 31 },
+          definedTrophies: { platinum: 1, gold: 2, silver: 10, bronze: 31 },
+        },
+        {
+          npCommunicationId: "NPWR10002_00",
+          trophyTitleName: "Demon's Souls",
+          trophyTitlePlatform: "PS3",
+          progress: 42,
+          earnedTrophies: { platinum: 0, gold: 1, silver: 4, bronze: 10 },
+          definedTrophies: { platinum: 1, gold: 5, silver: 10, bronze: 22 },
+        },
+      ]
+    );
+
+    assert.equal(library.games.length, 2);
+    assert.equal(library.games[0].editions[0].trophies?.progress, 100);
+    assert.equal(library.games[0].editions[0].hasStarted, true);
+    assert.equal(library.games[0].completed, true);
+    assert.equal(library.games[1].editions[0].platform, "PS3");
+    assert.equal(library.games[1].completed, false);
+
+    const platinums = filterAndSortGames(library.games, {
+      search: "",
+      status: "platinum",
+      platform: "all",
+      sort: "trophies",
+    });
+    assert.equal(platinums.length, 1);
+    assert.equal(platinums[0].title, "Astro Bot");
+
+    const byTrophy = filterAndSortGames(library.games, {
+      search: "",
+      status: "all",
+      platform: "all",
+      sort: "trophies",
+    });
+    assert.equal(byTrophy[0].title, "Astro Bot");
+    assert.equal(byTrophy[1].title, "Demon's Souls");
+  });
+
+  it("respects completedManualOverride when user unmarks a platinum or 100% game", () => {
+    const manualPending = makeGame({
+      id: "g-manual",
+      title: "Returnal",
+      normalizedTitle: normalizeGameTitle("Returnal"),
+      completed: false,
+      completedManualOverride: true,
+    });
+
+    const { library } = mergePsnDataIntoLibrary(
+      { version: 1, games: [manualPending] },
+      [],
+      [],
+      "2026-11-27T18:00:00.000Z",
+      [
+        {
+          npCommunicationId: "NPWR22000_00",
+          trophyTitleName: "Returnal",
+          trophyTitlePlatform: "PS5",
+          progress: 100,
+          earnedTrophies: { platinum: 1, gold: 4, silver: 10, bronze: 16 },
+          definedTrophies: { platinum: 1, gold: 4, silver: 10, bronze: 16 },
+        },
+      ]
+    );
+
+    assert.equal(library.games[0].completed, false);
+    assert.equal(library.games[0].completedManualOverride, true);
+    assert.equal(library.games[0].editions[0].trophies?.progress, 100);
+  });
 });

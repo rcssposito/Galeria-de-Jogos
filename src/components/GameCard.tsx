@@ -1,10 +1,11 @@
 "use client";
 
-import { CheckCircle2, Clock, Star } from "lucide-react";
+import { CheckCircle2, Clock, Star, Trophy } from "lucide-react";
 import {
   formatPlaytime,
   getGamePlatforms,
   getGamePlaytimeMinutes,
+  getGameTrophySummary,
   hasGameStarted,
   isGameAvailable,
 } from "@/lib/game-helpers";
@@ -21,6 +22,7 @@ export function GameCard({ game, onSelect }: GameCardProps) {
   const available = isGameAvailable(game);
   const started = hasGameStarted(game);
   const playtime = getGamePlaytimeMinutes(game);
+  const trophies = getGameTrophySummary(game);
 
   return (
     <button
@@ -66,6 +68,20 @@ export function GameCard({ game, onSelect }: GameCardProps) {
 
         {/* Bottom gradient fade for subtle polish */}
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/20 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
+
+        {/* Subtle trophy progress bar along cover bottom */}
+        {trophies ? (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1 bg-black/20">
+            <div
+              className={`h-full transition-all ${
+                trophies.hasPlatinum
+                  ? "bg-gradient-to-r from-cyan-400 via-violet-500 to-fuchsia-500"
+                  : "bg-[#7C3AED]"
+              }`}
+              style={{ width: `${Math.min(100, Math.max(0, trophies.progress))}%` }}
+            />
+          </div>
+        ) : null}
       </div>
 
       <div className="flex flex-1 flex-col justify-between gap-1.5 p-3">
@@ -73,28 +89,77 @@ export function GameCard({ game, onSelect }: GameCardProps) {
           {game.title}
         </h3>
 
-        <div className="flex items-center justify-between gap-2 pt-0.5 text-xs text-[#5F5675]">
-          {game.rating ? (
-            <span className="inline-flex items-center gap-1 font-semibold text-amber-600">
-              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
-              {game.rating}
-            </span>
-          ) : (
-            <span className="text-[11px] text-[#8E84A6]">
-              {game.editions.length > 1
-                ? `${game.editions.length} edições`
-                : game.completed
-                ? "Concluído"
-                : "Pendente"}
-            </span>
-          )}
+        <div className="space-y-1.5 pt-0.5">
+          {trophies ? (
+            <div className="flex items-center justify-between gap-1.5 text-[11px]">
+              <span
+                className={`inline-flex items-center gap-1 font-bold ${
+                  trophies.hasPlatinum ? "text-violet-700" : "text-[#5F5675]"
+                }`}
+              >
+                <Trophy
+                  className={`h-3 w-3 ${
+                    trophies.hasPlatinum
+                      ? "fill-violet-500 text-violet-600"
+                      : "text-amber-500"
+                  }`}
+                />
+                <span>{trophies.progress}%</span>
+                {trophies.hasPlatinum ? (
+                  <span className="rounded bg-[#EDE9FE] px-1 py-px text-[9px] font-extrabold uppercase tracking-wide text-violet-800">
+                    Platina
+                  </span>
+                ) : null}
+              </span>
 
-          {playtime > 0 ? (
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5F5675]">
-              <Clock className="h-3 w-3 text-violet-500" />
-              {formatPlaytime(playtime)}
-            </span>
+              {trophies.earnedTotal > 0 ? (
+                <span className="flex items-center gap-1.5 font-semibold tabular-nums text-[#5F5675]">
+                  {trophies.earned.gold > 0 ? (
+                    <span className="inline-flex items-center gap-0.5" title="Ouro">
+                      <span className="h-2 w-2 rounded-full bg-amber-400" />
+                      {trophies.earned.gold}
+                    </span>
+                  ) : null}
+                  {trophies.earned.silver > 0 ? (
+                    <span className="inline-flex items-center gap-0.5" title="Prata">
+                      <span className="h-2 w-2 rounded-full bg-slate-400" />
+                      {trophies.earned.silver}
+                    </span>
+                  ) : null}
+                  {trophies.earned.bronze > 0 ? (
+                    <span className="inline-flex items-center gap-0.5" title="Bronze">
+                      <span className="h-2 w-2 rounded-full bg-amber-700" />
+                      {trophies.earned.bronze}
+                    </span>
+                  ) : null}
+                </span>
+              ) : null}
+            </div>
           ) : null}
+
+          <div className="flex items-center justify-between gap-2 text-xs text-[#5F5675]">
+            {game.rating ? (
+              <span className="inline-flex items-center gap-1 font-semibold text-amber-600">
+                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                {game.rating}
+              </span>
+            ) : (
+              <span className="text-[11px] text-[#8E84A6]">
+                {game.editions.length > 1
+                  ? `${game.editions.length} edições`
+                  : game.completed
+                  ? "Concluído"
+                  : "Pendente"}
+              </span>
+            )}
+
+            {playtime > 0 ? (
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5F5675]">
+                <Clock className="h-3 w-3 text-violet-500" />
+                {formatPlaytime(playtime)}
+              </span>
+            ) : null}
+          </div>
         </div>
       </div>
     </button>

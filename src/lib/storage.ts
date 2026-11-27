@@ -17,8 +17,33 @@ function createEmptyLibrary(): LibraryData {
   };
 }
 
-function useBlobStorage(): boolean {
-  return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
+function getBlobConfig(): { enabled: boolean; token?: string } {
+  const direct = process.env.BLOB_READ_WRITE_TOKEN?.trim();
+  if (direct) {
+    return { enabled: true, token: direct };
+  }
+
+  // Support custom-prefixed Vercel Blob env vars (e.g. MYSTORE_READ_WRITE_TOKEN)
+  for (const [key, value] of Object.entries(process.env)) {
+    if (
+      key.endsWith("_READ_WRITE_TOKEN") &&
+      typeof value === "string" &&
+      value.trim().startsWith("vercel_blob_rw_")
+    ) {
+      return { enabled: true, token: value.trim() };
+    }
+  }
+
+  // Support Vercel OIDC Blob auth when BLOB_STORE_ID is configured
+  if (process.env.BLOB_STORE_ID?.trim()) {
+    return { enabled: true };
+  }
+
+  return { enabled: false };
+}
+
+function isRunningOnVercel(): boolean {
+  return Boolean(process.env.VERCEL);
 }
 
 /**
@@ -33,9 +58,14 @@ export function withLibraryLock<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 export async function loadLibrary(): Promise<LibraryData> {
-  if (useBlobStorage()) {
+  const blob = getBlobConfig();
+
+  if (blob.enabled) {
     const { list } = await import("@vercel/blob");
-    const result = await list({ prefix: BLOB_PATHNAME });
+    const result = await list({
+      prefix: BLOB_PATHNAME,
+      ...(blob.token ? { token: blob.token } : {}),
+    });
     const match = result.blobs.find((b) => b.pathname === BLOB_PATHNAME);
     if (!match) {
       return createEmptyLibrary();
@@ -51,6 +81,10 @@ export async function loadLibrary(): Promise<LibraryData> {
       ignoredPsn: parsed.ignoredPsn,
       games: Array.isArray(parsed.games) ? parsed.games : [],
     };
+  }
+
+  if (isRunningOnVercel()) {
+    return createEmptyLibrary();
   }
 
   try {
@@ -78,15 +112,24 @@ export async function saveLibrary(data: LibraryData): Promise<LibraryData> {
     games: data.games,
   };
 
-  if (useBlobStorage()) {
+  const blob = getBlobConfig();
+
+  if (blob.enabled) {
     const { put } = await import("@vercel/blob");
     await put(BLOB_PATHNAME, JSON.stringify(payload, null, 2), {
       access: "public",
       addRandomSuffix: false,
       allowOverwrite: true,
       contentType: "application/json",
+      ...(blob.token ? { token: blob.token } : {}),
     });
     return payload;
+  }
+
+  if (isRunningOnVercel()) {
+    throw new Error(
+      "Vercel Blob não detectado neste deploy. No painel da Vercel, abra Storage → seu Blob Store → Projects → Connect Project (marque Production) e faça Redeploy. Variáveis aceitas: BLOB_READ_WRITE_TOKEN, *_READ_WRITE_TOKEN ou BLOB_STORE_ID."
+    );
   }
 
   const dir = path.dirname(LOCAL_FILE_PATH);

@@ -143,15 +143,17 @@ export function PsnSyncModal({
           {error ? (
             <div className="space-y-2 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-800">
               <p className="font-semibold">{error}</p>
-              <a
-                href="https://ca.account.sony.com/api/v1/ssocookie"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 font-bold text-rose-900 underline"
-              >
-                Abrir página do cookie NPSSO da Sony
-                <ExternalLink className="h-3.5 w-3.5" />
-              </a>
+              {/npsso|cookie|401|auth|access code/i.test(error) ? (
+                <a
+                  href="https://ca.account.sony.com/api/v1/ssocookie"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 font-bold text-rose-900 underline"
+                >
+                  Abrir página do cookie NPSSO da Sony
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              ) : null}
             </div>
           ) : null}
 

@@ -639,6 +639,11 @@ export function GameDetailDrawer({
                         • {ed.source === "psn" ? "PSN" : "Manual"}
                       </span>
                     </div>
+                    {ed.editionName && ed.editionName !== currentGame.title ? (
+                      <div className="truncate text-[11px] font-medium text-[#5F5675]">
+                        {ed.editionName}
+                      </div>
+                    ) : null}
 
                     <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#5F5675]">
                       {ed.hasStarted || (ed.playDurationMinutes ?? 0) > 0 ? (
@@ -671,6 +676,7 @@ export function GameDetailDrawer({
                       <button
                         type="button"
                         onClick={() => handleRemoveEdition(ed.id)}
+                        title="Remover esta edição (na próxima sync da PSN ela volta como ficha separada)"
                         aria-label="Remover edição"
                         className="rounded-lg p-1 text-[#8E84A6] hover:bg-rose-50 hover:text-rose-600"
                       >

@@ -136,15 +136,45 @@ export function parseSheetText(raw: string): SheetRow[] {
   return rows;
 }
 
+function editDistanceLevenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > 1) return 2;
+
+  const dp: number[] = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i += 1) {
+    let prev = i - 1;
+    dp[0] = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const temp = dp[j];
+      if (a[i - 1] === b[j - 1]) {
+        dp[j] = prev;
+      } else {
+        dp[j] = 1 + Math.min(prev, dp[j], dp[j - 1]);
+      }
+      prev = temp;
+    }
+  }
+  return dp[b.length];
+}
+
+function tokensFuzzyEqual(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (a.length >= 5 && b.length >= 5) {
+    return editDistanceLevenshtein(a, b) <= 1;
+  }
+  return false;
+}
+
 function tokenOverlapScore(a: string, b: string): number {
   const tokensA = a.split(" ").filter(Boolean);
   const tokensB = b.split(" ").filter(Boolean);
   if (tokensA.length === 0 || tokensB.length === 0) return 0;
 
-  const setB = new Set(tokensB);
   let shared = 0;
-  for (const t of tokensA) {
-    if (setB.has(t)) shared += 1;
+  for (const ta of tokensA) {
+    if (tokensB.some((tb) => tokensFuzzyEqual(ta, tb))) {
+      shared += 1;
+    }
   }
 
   return (2 * shared) / (tokensA.length + tokensB.length);

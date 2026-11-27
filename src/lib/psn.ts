@@ -89,7 +89,6 @@ function findGameMatch(
   games: GameEntry[],
   conceptId: string | undefined,
   titleId: string | undefined,
-  productId: string | undefined,
   normalizedTitle: string
 ): GameEntry | undefined {
   if (conceptId) {
@@ -104,12 +103,6 @@ function findGameMatch(
     );
     if (byTitleId) return byTitleId;
   }
-  if (productId) {
-    const byProductId = games.find((g) =>
-      g.editions.some((ed) => ed.psnProductId && ed.psnProductId === productId)
-    );
-    if (byProductId) return byProductId;
-  }
   if (normalizedTitle) {
     return games.find((g) => g.normalizedTitle === normalizedTitle);
   }
@@ -119,16 +112,11 @@ function findGameMatch(
 function findMatchingEdition(
   game: GameEntry,
   titleId: string | undefined,
-  productId: string | undefined,
   platform: Platform
 ): GameEdition | undefined {
   if (titleId) {
     const byTitle = game.editions.find((e) => e.psnTitleId === titleId);
     if (byTitle) return byTitle;
-  }
-  if (productId) {
-    const byProduct = game.editions.find((e) => e.psnProductId === productId);
-    if (byProduct) return byProduct;
   }
   return game.editions.find(
     (e) => e.source === "psn" && e.platform === platform && !e.psnTitleId
@@ -214,7 +202,6 @@ export function mergePsnDataIntoLibrary(
       games,
       conceptId,
       item.titleId,
-      item.productId,
       normTitle
     );
     const imageUrl = item.image?.url || playedMatch?.imageUrl;
@@ -223,6 +210,7 @@ export function mergePsnDataIntoLibrary(
       const edition: GameEdition = {
         id: crypto.randomUUID(),
         platform,
+        editionName: item.name,
         ownership: mapPsnOwnership(item.membership),
         available,
         source: "psn",
@@ -260,11 +248,11 @@ export function mergePsnDataIntoLibrary(
       const existingEdition = findMatchingEdition(
         entry,
         item.titleId,
-        item.productId,
         platform
       );
 
       if (existingEdition) {
+        existingEdition.editionName = existingEdition.editionName ?? item.name;
         existingEdition.available = available;
         existingEdition.ownership = mapPsnOwnership(item.membership);
         existingEdition.psnMembership = item.membership;
@@ -290,6 +278,7 @@ export function mergePsnDataIntoLibrary(
         entry.editions.push({
           id: crypto.randomUUID(),
           platform,
+          editionName: item.name,
           ownership: mapPsnOwnership(item.membership),
           available,
           source: "psn",
@@ -341,7 +330,6 @@ export function mergePsnDataIntoLibrary(
       games,
       conceptId,
       played.titleId,
-      undefined,
       normTitle
     );
 
@@ -358,6 +346,7 @@ export function mergePsnDataIntoLibrary(
           {
             id: crypto.randomUUID(),
             platform,
+            editionName: played.name,
             ownership: "fisico",
             available: true,
             source: "psn",
@@ -384,10 +373,10 @@ export function mergePsnDataIntoLibrary(
       const existingEdition = findMatchingEdition(
         entry,
         played.titleId,
-        undefined,
         platform
       );
       if (existingEdition) {
+        existingEdition.editionName = existingEdition.editionName ?? played.name;
         existingEdition.hasStarted = true;
         existingEdition.playDurationMinutes = Math.max(
           existingEdition.playDurationMinutes ?? 0,
@@ -477,7 +466,7 @@ export function mergePsnDataIntoLibrary(
       : undefined;
 
     if (!entry) {
-      entry = findGameMatch(games, undefined, undefined, undefined, normTitle);
+      entry = findGameMatch(games, undefined, undefined, normTitle);
     }
 
     if (!entry) {

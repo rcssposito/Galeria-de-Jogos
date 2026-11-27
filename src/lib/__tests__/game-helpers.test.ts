@@ -419,6 +419,37 @@ describe("mergePsnDataIntoLibrary", () => {
     assert.equal(library.games[0].completedManualOverride, true);
     assert.equal(library.games[0].editions[0].trophies?.progress, 100);
   });
+
+  it("keeps distinct games from the same PSN bundle separate even when psnProductId matches", () => {
+    const { library } = mergePsnDataIntoLibrary(
+      { version: 1, games: [] },
+      [
+        {
+          name: "BioShock: The Collection",
+          titleId: "CUSA03979_00",
+          conceptId: "221401",
+          productId: "UP1001-CUSA03979_00-BIOSHOCKCOLLECTN",
+          platform: "ps4",
+          isActive: true,
+          isDownloadable: true,
+        },
+        {
+          name: "Bioshock Infinite: The Complete Edition",
+          titleId: "CUSA03980_00",
+          conceptId: "221402",
+          productId: "UP1001-CUSA03979_00-BIOSHOCKCOLLECTN",
+          platform: "ps4",
+          isActive: true,
+          isDownloadable: true,
+        },
+      ],
+      []
+    );
+
+    assert.equal(library.games.length, 2);
+    assert.equal(library.games[0].title, "BioShock: The Collection");
+    assert.equal(library.games[1].title, "Bioshock Infinite: The Complete Edition");
+  });
 });
 
 describe("sheet-matcher", () => {
@@ -427,23 +458,25 @@ describe("sheet-matcher", () => {
       "Jogos\tTerminado?\n" +
         "A Plague Tale: Innocence\tTRUE\n" +
         "Assassin's Creed 02.1 - Brotherhood\tFALSE\n" +
-        "Dark Pictures - 2 - Little Hope\tFALSE\n"
+        "Dark Pictures - 2 - Little Hope\tFALSE\n" +
+        "BioShock infinity\tFALSE\n"
     );
 
-    assert.equal(rows.length, 3);
+    assert.equal(rows.length, 4);
     assert.equal(rows[0].completed, true);
 
     const games: GameEntry[] = [
       makeGame({ id: "g1", title: "A Plague Tale: Innocence™", completed: false }),
       makeGame({ id: "g2", title: "Assassin's Creed® Brotherhood" }),
       makeGame({ id: "g3", title: "The Dark Pictures Anthology: Little Hope" }),
-      makeGame({ id: "g4", title: "Free Demo Chorume Beta" }),
+      makeGame({ id: "g4", title: "Bioshock Infinite: The Complete Edition" }),
+      makeGame({ id: "g5", title: "Free Demo Chorume Beta" }),
     ];
 
     const result = matchLibraryAgainstSheet(games, rows);
-    assert.equal(result.matched.length, 3);
+    assert.equal(result.matched.length, 4);
     assert.equal(result.notInSheet.length, 1);
-    assert.equal(result.notInSheet[0].id, "g4");
+    assert.equal(result.notInSheet[0].id, "g5");
     assert.equal(result.matchedCompletedToSync.length, 1);
     assert.equal(result.matchedCompletedToSync[0].id, "g1");
   });
